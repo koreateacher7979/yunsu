@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>디지털 연수 서명 관리 시스템</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF Generation Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .canvas-container { touch-action: none; }
+        
+        /* PDF 인쇄 전용 스타일 (화면에는 보이지 않음) */
+        #pdfPrintArea {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+            width: 210mm; /* A4 Width */
+            background-color: white;
+            padding: 20mm;
+        }
+        .pdf-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .pdf-table th, .pdf-table td {
+            border: 1px solid #333;
+            padding: 10px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .pdf-table th { background-color: #f3f4f6; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 pb-20">
+
+    <!-- Developer Header -->
+    <header class="bg-indigo-700 text-white py-3 px-4 shadow-md sticky top-0 z-50 flex flex-col md:flex-row justify-between items-center">
+        <div class="text-lg font-bold flex items-center gap-2">
+            <i data-lucide="file-text"></i>
+            <span>디지털 연수 서명 관리 시스템</span>
+        </div>
+        <div class="mt-1 md:mt-0 text-indigo-100 font-medium bg-indigo-800 px-4 py-1 rounded-full border border-indigo-400">
+            개발자: 가치있는미래교육연구소 대표 김병찬
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 md:p-8">
+        <!-- Admin Section: Training Name -->
+        <section class="bg-white rounded-2xl p-6 shadow-sm mb-8 border border-slate-200">
+            <label class="block text-sm font-semibold text-slate-500 mb-2">연수명 설정 (관리자)</label>
+            <input 
+                type="text" 
+                id="trainingNameInput"
+                value="2024년도 교직원 역량 강화 연수"
+                class="w-full text-2xl font-bold text-indigo-900 border-b-2 border-indigo-100 focus:border-indigo-500 outline-none pb-2 transition-colors"
+            >
+        </section>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Input Section -->
+            <section class="bg-white rounded-2xl p-6 shadow-xl border border-indigo-50 h-fit">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2 text-indigo-700">
+                    <i data-lucide="pen"></i> 서명하기
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-sm font-medium mb-1 flex items-center gap-1.5 text-slate-600">
+                            <i data-lucide="school" class="w-4 h-4 text-slate-400"></i> 소속 학교명
+                        </label>
+                        <input type="text" id="schoolInput" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all" placeholder="미래초등학교">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-sm font-medium mb-1 flex items-center gap-1.5 text-slate-600">
+                                <i data-lucide="briefcase" class="w-4 h-4 text-slate-400"></i> 직위
+                            </label>
+                            <input type="text" id="positionInput" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all" placeholder="교사">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium mb-1 flex items-center gap-1.5 text-slate-600">
+                                <i data-lucide="user" class="w-4 h-4 text-slate-400"></i> 성명
+                            </label>
+                            <input type="text" id="nameInput" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all" placeholder="홍길동">
+                        </div>
+                    </div>
+
+                    <div class="mt-6">
+                        <label class="text-sm font-medium mb-2 block text-slate-600">서명 패드</label>
+                        <div class="relative bg-white border-2 border-dashed border-slate-300 rounded-xl overflow-hidden canvas-container">
+                            <canvas id="signatureCanvas" width="400" height="200" class="w-full h-48 touch-none cursor-crosshair"></canvas>
+                            <button onclick="clearCanvas()" class="absolute top-2 right-2 p-2 bg-white/80 hover:bg-white text-slate-500 rounded-full shadow-sm transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="addParticipant()" class="w-full mt-4 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-indigo-200 transition-all active:scale-95">
+                        <i data-lucide="plus"></i> 서명 등록 완료
+                    </button>
+                </div>
+            </section>
+
+            <!-- List Section -->
+            <section class="flex flex-col h-full">
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">서명 현황</h2>
+                        <p id="participantCount" class="text-sm text-slate-500">현재 0명 완료</p>
+                    </div>
+                    <button onclick="downloadPDF()" id="downloadBtn" disabled class="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 text-white px-4 py-2 rounded-lg font-semibold transition-all shadow-md active:scale-95">
+                        <i data-lucide="download" class="w-4 h-4"></i> PDF 저장
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex-grow overflow-hidden flex flex-col min-h-[400px]">
+                    <div class="overflow-y-auto" id="tableContainer">
+                        <div id="emptyState" class="flex flex-col items-center justify-center py-20 text-slate-400 px-6 text-center">
+                            <i data-lucide="pen" class="w-12 h-12 mb-4 opacity-20"></i>
+                            <p>아직 등록된 서명이 없습니다.</p>
+                        </div>
+                        
+                        <table id="participantTable" class="w-full text-sm text-left border-collapse hidden">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 font-medium">
+                                <tr>
+                                    <th class="p-4 border-b">연번</th>
+                                    <th class="p-4 border-b">소속/직위</th>
+                                    <th class="p-4 border-b">성명</th>
+                                    <th class="p-4 border-b">서명</th>
+                                    <th class="p-4 border-b text-center">삭제</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- PDF 전용 숨겨진 영역 -->
+    <div id="pdfPrintArea">
+        <h1 id="pdfTrainingName" style="text-align: center; font-size: 24pt; margin-bottom: 10px; font-weight: bold;"></h1>
+        <p style="text-align: center; font-size: 14pt; margin-bottom: 30px;">연수 참석 서명부</p>
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th style="width: 10%;">연번</th>
+                    <th style="width: 30%;">소속 학교명</th>
+                    <th style="width: 15%;">직위</th>
+                    <th style="width: 20%;">성명</th>
+                    <th style="width: 25%;">서명</th>
+                </tr>
+            </thead>
+            <tbody id="pdfTableBody"></tbody>
+        </table>
+        <div style="margin-top: 50px; text-align: right; color: #666; font-size: 10pt;">
+            출력일시: <span id="pdfPrintDate"></span><br>
+            발행처: 가치있는미래교육연구소
+        </div>
+    </div>
+
+    <script>
+        let participants = [];
+        const canvas = document.getElementById('signatureCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+
+        lucide.createIcons();
+
+        // 캔버스 초기화 (Retina 대응)
+        function initCanvas() {
+            const ratio = window.devicePixelRatio || 1;
+            const w = canvas.offsetWidth;
+            const h = canvas.offsetHeight;
+            canvas.width = w * ratio;
+            canvas.height = h * ratio;
+            ctx.scale(ratio, ratio);
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2;
+        }
+        window.onload = initCanvas;
+        window.onresize = initCanvas;
+
+        function getXY(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const { x, y } = getXY(e);
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            if (e.cancelable) e.preventDefault();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const { x, y } = getXY(e);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            if (e.cancelable) e.preventDefault();
+        }
+
+        function stopDrawing() { isDrawing = false; }
+        function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        function addParticipant() {
+            const school = document.getElementById('schoolInput').value.trim();
+            const position = document.getElementById('positionInput').value.trim();
+            const name = document.getElementById('nameInput').value.trim();
+
+            if (!school || !position || !name) {
+                alert("정보를 모두 입력해주세요.");
+                return;
+            }
+
+            // 서명 여부 확인
+            const blank = document.createElement('canvas');
+            blank.width = canvas.width; blank.height = canvas.height;
+            if (canvas.toDataURL() === blank.toDataURL()) {
+                alert("서명을 해주세요.");
+                return;
+            }
+
+            participants.push({
+                id: Date.now(),
+                school, position, name,
+                signature: canvas.toDataURL()
+            });
+
+            updateUI();
+            document.getElementById('schoolInput').value = '';
+            document.getElementById('positionInput').value = '';
+            document.getElementById('nameInput').value = '';
+            clearCanvas();
+        }
+
+        function deleteParticipant(id) {
+            participants = participants.filter(p => p.id !== id);
+            updateUI();
+        }
+
+        function updateUI() {
+            const tableBody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            const table = document.getElementById('participantTable');
+            const downloadBtn = document.getElementById('downloadBtn');
+            
+            tableBody.innerHTML = '';
+            if (participants.length === 0) {
+                emptyState.classList.remove('hidden');
+                table.classList.add('hidden');
+                downloadBtn.disabled = true;
+            } else {
+                emptyState.classList.add('hidden');
+                table.classList.remove('hidden');
+                downloadBtn.disabled = false;
+                participants.forEach((p, i) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="p-4 border-b text-slate-400">${i+1}</td>
+                        <td class="p-4 border-b"><b>${p.school}</b><br><span class="text-xs">${p.position}</span></td>
+                        <td class="p-4 border-b font-medium">${p.name}</td>
+                        <td class="p-4 border-b"><img src="${p.signature}" class="h-8"></td>
+                        <td class="p-4 border-b text-center">
+                            <button onclick="deleteParticipant(${p.id})" class="text-slate-300 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            }
+            document.getElementById('participantCount').innerText = `현재 ${participants.length}명 완료`;
+            lucide.createIcons();
+        }
+
+        async function downloadPDF() {
+            if (participants.length === 0) return;
+            
+            const btn = document.getElementById('downloadBtn');
+            btn.innerText = "PDF 생성 중...";
+            btn.disabled = true;
+
+            // PDF 템플릿 데이터 채우기
+            document.getElementById('pdfTrainingName').innerText = document.getElementById('trainingNameInput').value;
+            document.getElementById('pdfPrintDate').innerText = new Date().toLocaleString();
+            
+            const pdfTableBody = document.getElementById('pdfTableBody');
+            pdfTableBody.innerHTML = '';
+            participants.forEach((p, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${i+1}</td>
+                    <td>${p.school}</td>
+                    <td>${p.position}</td>
+                    <td>${p.name}</td>
+                    <td><img src="${p.signature}" style="height: 30px;"></td>
+                `;
+                pdfTableBody.appendChild(tr);
+            });
+
+            // html2canvas로 캡처
+            const printArea = document.getElementById('pdfPrintArea');
+            try {
+                const canvasImage = await html2canvas(printArea, {
+                    scale: 2, // 고해상도
+                    useCORS: true,
+                    logging: false
+                });
+
+                const imgData = canvasImage.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                pdf.save(`연수서명부_${Date.now()}.pdf`);
+            } catch (err) {
+                console.error(err);
+                alert("PDF 생성 중 오류가 발생했습니다.");
+            } finally {
+                btn.innerHTML = `<i data-lucide="download" class="w-4 h-4"></i> PDF 저장`;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+    </script>
+</body>
+</html>
